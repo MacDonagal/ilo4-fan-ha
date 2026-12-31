@@ -1,0 +1,14 @@
+set_speeds:
+  fields:
+    speeds:
+      required: true
+      example: "[30]"
+      selector:
+        object:
+    mode:
+      default: min
+      selector:
+        select:
+          options: ["min", "lock"]
+          translation_key: mode
+unlock:

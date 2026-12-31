@@ -1,0 +1,118 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "iLO4",
+        "description": "iLO account with SSH access. The iLO needs the fan hack firmware.",
+        "data": {
+          "host": "iLO IP address",
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "iLO credentials rejected",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Credentials rejected by the Redfish API.",
+      "cannot_connect": "The iLO Redfish API does not answer.",
+      "ssh_auth": "Redfish works, but SSH rejects these credentials.",
+      "ssh_failed": "Redfish works, but SSH does not. Is it enabled on the iLO?"
+    },
+    "abort": {
+      "already_configured": "This iLO is already configured.",
+      "reauth_successful": "Credentials updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Thermal safety",
+        "data": {
+          "emergency_margin": "Emergency when the margin drops below (°C)",
+          "emergency_cpu": "Emergency when a CPU exceeds (°C)",
+          "scan_interval": "Polling interval (s)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "fans_average": {
+        "name": "Fans average"
+      },
+      "fans_max": {
+        "name": "Fans max"
+      },
+      "inlet_temperature": {
+        "name": "Inlet temperature"
+      },
+      "hottest_cpu": {
+        "name": "Hottest CPU"
+      },
+      "raid_controller_temperature": {
+        "name": "RAID controller temperature"
+      },
+      "thermal_margin": {
+        "name": "Thermal margin"
+      },
+      "hottest_sensor": {
+        "name": "Hottest sensor"
+      },
+      "fan": {
+        "name": "Fan {number}"
+      }
+    },
+    "binary_sensor": {
+      "thermal_emergency": {
+        "name": "Thermal emergency"
+      }
+    },
+    "button": {
+      "fans_unlock": {
+        "name": "Give control back to iLO"
+      },
+      "fans_full_speed": {
+        "name": "Fans at 100%"
+      }
+    },
+    "number": {
+      "fans_floor": {
+        "name": "Fan floor"
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "min": "Floor (iLO can speed up)",
+        "lock": "Locked (iLO regulation off)"
+      }
+    }
+  },
+  "services": {
+    "set_speeds": {
+      "name": "Set fan speeds",
+      "description": "Applies one speed to every fan, or one per fan.",
+      "fields": {
+        "speeds": {
+          "name": "Speeds",
+          "description": "List of 10-100%: a single value for all, or one per fan."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Lock disables iLO regulation."
+        }
+      }
+    },
+    "unlock": {
+      "name": "Unlock fans",
+      "description": "Cancels a lock. A floor stays in place."
+    }
+  }
+}

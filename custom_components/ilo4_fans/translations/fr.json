@@ -1,0 +1,118 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "iLO4",
+        "description": "Compte iLO avec accès SSH. L'iLO doit être flashé avec le fan hack.",
+        "data": {
+          "host": "Adresse IP de l'iLO",
+          "username": "Utilisateur",
+          "password": "Mot de passe"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Identifiants iLO refusés",
+        "data": {
+          "username": "Utilisateur",
+          "password": "Mot de passe"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Identifiants refusés par l'API Redfish.",
+      "cannot_connect": "L'API Redfish de l'iLO ne répond pas.",
+      "ssh_auth": "Redfish fonctionne, mais le SSH refuse ces identifiants.",
+      "ssh_failed": "Redfish fonctionne, mais pas le SSH. Est-il activé sur l'iLO ?"
+    },
+    "abort": {
+      "already_configured": "Cet iLO est déjà configuré.",
+      "reauth_successful": "Identifiants mis à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sécurité thermique",
+        "data": {
+          "emergency_margin": "Urgence si la marge passe sous (°C)",
+          "emergency_cpu": "Urgence si un CPU dépasse (°C)",
+          "scan_interval": "Intervalle de lecture (s)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "fans_average": {
+        "name": "Ventilateurs moyenne"
+      },
+      "fans_max": {
+        "name": "Ventilateurs maximum"
+      },
+      "inlet_temperature": {
+        "name": "Entrée d'air"
+      },
+      "hottest_cpu": {
+        "name": "CPU le plus chaud"
+      },
+      "raid_controller_temperature": {
+        "name": "Contrôleur RAID"
+      },
+      "thermal_margin": {
+        "name": "Marge thermique"
+      },
+      "hottest_sensor": {
+        "name": "Capteur le plus critique"
+      },
+      "fan": {
+        "name": "Ventilateur {number}"
+      }
+    },
+    "binary_sensor": {
+      "thermal_emergency": {
+        "name": "Urgence thermique"
+      }
+    },
+    "button": {
+      "fans_unlock": {
+        "name": "Rendre la main à l'iLO"
+      },
+      "fans_full_speed": {
+        "name": "Ventilateurs à 100 %"
+      }
+    },
+    "number": {
+      "fans_floor": {
+        "name": "Plancher des ventilateurs"
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "min": "Plancher (l'iLO peut accélérer)",
+        "lock": "Figé (régulation iLO désactivée)"
+      }
+    }
+  },
+  "services": {
+    "set_speeds": {
+      "name": "Régler les ventilateurs",
+      "description": "Applique une vitesse à tous les ventilateurs, ou une par ventilateur.",
+      "fields": {
+        "speeds": {
+          "name": "Vitesses",
+          "description": "Liste de 10 à 100 % : une seule valeur pour tous, ou une par ventilateur."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Le mode figé désactive la régulation de l'iLO."
+        }
+      }
+    },
+    "unlock": {
+      "name": "Rendre la main à l'iLO",
+      "description": "Annule un blocage. Un plancher reste en place."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "domain": "ilo4_fans",
+  "name": "iLO4 Fan Controller",
+  "codeowners": ["@MacDonagal"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend"],
+  "documentation": "https://github.com/MacDonagal/ilo4-fan-ha",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/MacDonagal/ilo4-fan-ha/issues",
+  "loggers": ["asyncssh"],
+  "requirements": ["asyncssh>=2.21.0"],
+  "version": "1.0.0"
+}

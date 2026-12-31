@@ -1,0 +1,373 @@
+# =============================================================================
+#  Clim, présence et notifications pour l'intégration ilo4_fans
+#  À copier dans /config/packages/ilo4_fans.yaml
+#
+#  Les capteurs, les commandes et la sécurité thermique sont maintenant dans
+#  l'intégration : plus de section rest / rest_command, ni de secrets iLO ici.
+# =============================================================================
+
+# Generic presence switch: drive it with whatever you use (person, zone,
+# schedule...). Off (= nobody home) gives the higher fan floor.
+input_boolean:
+  ilo_someone_home:
+    name: Serveur - quelqu'un est à la maison
+    icon: mdi:home-account
+
+input_number:
+  # --- A/C thresholds, adjustable from the dashboard ---
+  # No "initial": values set in the UI survive restarts. After the first
+  # install, set them once: on 27, setpoint 24, off 22, alert 30.
+  # The A/C off rule (< 22 °C) also stops the "fan only" stage.
+  clim_seuil_on:
+    name: Clim - allumer au-dessus de
+    min: 24
+    max: 32
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-chevron-up
+  clim_consigne:
+    name: Clim - consigne
+    min: 18
+    max: 28
+    step: 1
+    unit_of_measurement: "°C"
+    icon: mdi:thermostat
+  clim_seuil_off:
+    name: Clim - éteindre en dessous de
+    min: 16
+    max: 26
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-chevron-down
+  clim_alerte:
+    name: Clim - alerte si toujours au-dessus de
+    min: 26
+    max: 35
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-alert
+
+  # --- A/C "fan only" stage (free cooling / air mixing) ---
+  # Set once from the UI after install: on 25, off 23, outdoor gap 2.
+  ventil_seuil_on:
+    name: Ventilation - allumer au-dessus de
+    min: 20
+    max: 30
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:fan-chevron-up
+  ventil_seuil_off:
+    name: Ventilation - éteindre en dessous de
+    min: 18
+    max: 28
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:fan-chevron-down
+  ventil_ecart:
+    name: Ventilation - extérieur plus frais d'au moins
+    min: 0
+    max: 10
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-minus
+
+  # --- Fan floor by presence (input_boolean.ilo_someone_home) ---
+  # Set once from the UI after install: home 30, away 45.
+  ilo_fans_home:
+    name: Ventilos - plancher présent
+    min: 10
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+    icon: mdi:home
+  ilo_fans_away:
+    name: Ventilos - plancher absent
+    min: 10
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+    icon: mdi:home-export-outline
+
+  ilo_fans_target:
+    name: Server fans minimum
+    min: 10
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+    icon: mdi:fan
+
+script:
+  # Single place for every notification of this package (here: Telegram).
+  # Needs the Telegram bot integration; if you have several bots, add
+  # config_entry_id, and "target: <chat_id>" to choose the chat.
+  notif_serveur:
+    alias: "Notification serveur"
+    icon: mdi:send
+    mode: queued
+    fields:
+      title:
+        description: Title (bold)
+        example: "❄️ Clim allumée"
+      message:
+        description: Message body
+        example: "Pièce à 28 °C"
+    sequence:
+      - service: telegram_bot.send_message
+        data:
+          parse_mode: html
+          message: "<b>{{ title }}</b>\n{{ message }}"
+  ilo_fans_auto:
+    alias: "Server fans - automatic (iLO)"
+    icon: mdi:fan-auto
+    sequence:
+      - service: ilo4_fans.unlock
+
+automation:
+  # Slider -> minimum speed (iLO keeps regulating above it)
+  - id: ilo4_fans_slider
+    alias: "iLO - apply fan slider"
+    mode: restart
+    trigger:
+      - platform: state
+        entity_id: input_number.ilo_fans_target
+        for: "00:00:02"   # debounce while dragging
+    action:
+      - service: ilo4_fans.set_speeds
+        data:
+          speeds: "{{ [states('input_number.ilo_fans_target') | int] }}"
+
+  # ---------------------------------------------------------------------------
+  #  A/C: Home Assistant only switches the A/C on/off and alerts.
+  #  The A/C's own thermostat keeps the room at the setpoint.
+  #  Room sensor: sensor.rm4_mini_temperature (or sensor.ilo_inlet_temperature)
+  #  Notifications: sent by script.notif_serveur (Telegram).
+  # ---------------------------------------------------------------------------
+
+  # Room too warm -> A/C on (cool, setpoint)
+  - id: clim_on
+    alias: "Clim - allumer si trop chaud"
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        above: input_number.clim_seuil_on
+        for: "00:05:00"
+      # periodic check: covers HA restarts and missed crossings
+      - platform: time_pattern
+        minutes: "/15"
+    condition:
+      - condition: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        above: input_number.clim_seuil_on
+      # From off, or from the "fan only" stage when it is not enough
+      - condition: state
+        entity_id: climate.serveur_ac
+        state:
+          - "off"
+          - fan_only
+    action:
+      # Mode first, then setpoint: works with SmartIR and with integrations
+      # that ignore hvac_mode inside climate.set_temperature (AR Smart IR...)
+      - service: climate.set_hvac_mode
+        target:
+          entity_id: climate.serveur_ac
+        data:
+          hvac_mode: cool
+      - delay: "00:00:02"
+      - service: climate.set_temperature
+        target:
+          entity_id: climate.serveur_ac
+        data:
+          temperature: "{{ states('input_number.clim_consigne') | int }}"
+      - service: script.notif_serveur
+        data:
+          title: "❄️ Clim allumée"
+          message: >
+            Pièce à {{ states('sensor.rm4_mini_temperature') }} °C,
+            consigne {{ states('input_number.clim_consigne') | int }} °C.
+
+  # Stage 1: "fan only" while the room is warm but below the cooling
+  # threshold, and only if outside is cooler (the unit may draw outdoor air).
+  # Measured: inlet -3 °C, Smart Array P420i -10 °C with fan only.
+  - id: ventil_on
+    alias: "Ventilation - allumer si pièce tiède et extérieur plus frais"
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        above: input_number.ventil_seuil_on
+        for: "00:05:00"
+      - platform: time_pattern
+        minutes: "/15"
+    variables:
+      piece: "{{ states('sensor.rm4_mini_temperature') | float(0) }}"
+      exterieur: "{{ state_attr('weather.forecast_maison', 'temperature') | float(99) }}"
+    condition:
+      - condition: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        above: input_number.ventil_seuil_on
+      - condition: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        below: input_number.clim_seuil_on
+      - condition: state
+        entity_id: climate.serveur_ac
+        state: "off"
+      - condition: template
+        value_template: >
+          {{ exterieur <= piece - states('input_number.ventil_ecart') | float(2) }}
+    action:
+      - service: climate.set_hvac_mode
+        target:
+          entity_id: climate.serveur_ac
+        data:
+          hvac_mode: fan_only
+      - service: script.notif_serveur
+        data:
+          title: "🌬️ Ventilation allumée"
+          message: "Pièce à {{ piece }} °C, extérieur à {{ exterieur }} °C."
+
+  # Stop the "fan only" stage: room cool enough, or outside no longer cooler.
+  # If the room is still too warm, "Clim - allumer si trop chaud" takes over.
+  - id: ventil_off
+    alias: "Ventilation - éteindre"
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        below: input_number.ventil_seuil_off
+        for: "00:10:00"
+      - platform: time_pattern
+        minutes: "/15"
+    variables:
+      piece: "{{ states('sensor.rm4_mini_temperature') | float(0) }}"
+      exterieur: "{{ state_attr('weather.forecast_maison', 'temperature') | float(99) }}"
+    condition:
+      - condition: state
+        entity_id: climate.serveur_ac
+        state: fan_only
+      - condition: template
+        value_template: >
+          {{ piece < states('input_number.ventil_seuil_off') | float(23)
+             or exterieur > piece - 1 }}
+    action:
+      - service: climate.set_hvac_mode
+        target:
+          entity_id: climate.serveur_ac
+        data:
+          hvac_mode: "off"
+      - service: script.notif_serveur
+        data:
+          title: "💤 Ventilation éteinte"
+          message: >
+            Pièce à {{ piece }} °C, extérieur à {{ exterieur }} °C
+            {{ '(pièce assez fraîche)' if piece < states('input_number.ventil_seuil_off') | float(23)
+               else '(extérieur plus assez frais)' }}.
+
+  # Room naturally cool (A/C cannot heat: this happens in winter / at night)
+  - id: clim_off
+    alias: "Clim - éteindre si la pièce est fraîche"
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        below: input_number.clim_seuil_off
+        for: "00:30:00"
+      - platform: time_pattern
+        minutes: "/15"
+    condition:
+      - condition: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        below: input_number.clim_seuil_off
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: climate.serveur_ac
+            state: "off"
+    action:
+      - service: climate.set_hvac_mode
+        target:
+          entity_id: climate.serveur_ac
+        data:
+          hvac_mode: "off"
+      - service: script.notif_serveur
+        data:
+          title: "🌙 Clim éteinte"
+          message: "Pièce à {{ states('sensor.rm4_mini_temperature') }} °C."
+
+  # A/C on but the room keeps heating -> something is wrong
+  - id: clim_alerte
+    alias: "Clim - alerte inefficace"
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.rm4_mini_temperature
+        above: input_number.clim_alerte
+        for: "00:30:00"
+    condition:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: climate.serveur_ac
+            state: "off"
+    action:
+      - service: script.notif_serveur
+        data:
+          title: "⚠️ Clim inefficace"
+          message: >
+            Clim allumée mais pièce à {{ states('sensor.rm4_mini_temperature') }} °C
+            depuis 30 min. Bac à eau plein ? Gaine débranchée ? Ordre IR non reçu ?
+            P420i : {{ states('sensor.ilo_raid_controller_temperature') }} °C.
+
+  # Fan floor follows presence: quieter when someone is home, more cooling
+  # margin when nobody is. Still a FLOOR ("min" mode): the iLO can go higher.
+  - id: ilo_fans_presence
+    alias: "Ventilos - plancher selon la présence"
+    mode: restart
+    trigger:
+      - platform: state
+        entity_id: input_boolean.ilo_someone_home
+        to:
+          - "on"
+          - "off"
+      - platform: homeassistant
+        event: start
+      # also when the values are changed from the dashboard
+      - platform: state
+        entity_id:
+          - input_number.ilo_fans_home
+          - input_number.ilo_fans_away
+    condition:
+      # never override the thermal emergency (fans locked at 100 %)
+      - condition: numeric_state
+        entity_id: sensor.ilo_thermal_margin
+        above: 15
+    action:
+      - delay: "00:00:05"
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.ilo_fans_target
+        data:
+          value: >
+            {% if is_state('input_boolean.ilo_someone_home', 'on') %}
+              {{ states('input_number.ilo_fans_home') | float(30) }}
+            {% else %}
+              {{ states('input_number.ilo_fans_away') | float(45) }}
+            {% endif %}
+
+  # L'intégration force elle-même les ventilateurs à 100 % (lock).
+  # Cette automatisation ne fait que prévenir sur Telegram.
+  - id: ilo_thermal_emergency
+    alias: "iLO - thermal emergency"
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.ilo_thermal_emergency
+        to: "on"
+    action:
+      - service: script.notif_serveur
+        data:
+          title: "🚨 Serveur en surchauffe"
+          message: >
+            {{ 'Ventilos forcés à 100 %.' if state_attr('binary_sensor.ilo_thermal_emergency', 'fans_forced')
+               else 'ÉCHEC du passage des ventilos à 100 %, nouvel essai en cours.' }}
+            {{ state_attr('binary_sensor.ilo_thermal_emergency', 'reason') }}
