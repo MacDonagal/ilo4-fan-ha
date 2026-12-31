@@ -1,7 +1,7 @@
 // Carte iLO4 Fan Controller : reprend l'écran de l'ancienne appli web.
 // Usage : type: custom:ilo4-fans-card
 const PRESETS = [
-  ["Silencieux", 32],
+  ["Silencieux", 35],
   ["Normal", 60],
   ["Turbo", 90],
 ];
@@ -15,7 +15,8 @@ const TEMPS = [
   ["raid_controller_temperature", "RAID"],
   ["thermal_margin", "Marge"],
 ];
-const clamp = (v) => Math.min(100, Math.max(10, Math.round(Number(v)) || 10));
+const MIN = 35; // comme SLIDER_MIN dans const.py : l'iLO ne descend pas plus bas
+const clamp = (v) => Math.min(100, Math.max(MIN, Math.round(Number(v)) || MIN));
 
 const STYLE = `
   .body { padding: 0 16px 16px; display: grid; gap: 16px; }
@@ -119,8 +120,8 @@ class Ilo4FansCard extends HTMLElement {
           <div class="fans">${this._fans
             .map(
               (_, i) => `<div class="fan"><span>${i + 1}</span>
-                <input type="range" min="10" max="100" data-fan="${i}" aria-label="Ventilateur ${i + 1}, curseur">
-                <input type="number" min="10" max="100" data-fan="${i}" aria-label="Ventilateur ${i + 1}, pourcentage">
+                <input type="range" min="${MIN}" max="100" data-fan="${i}" aria-label="Ventilateur ${i + 1}, curseur">
+                <input type="number" min="${MIN}" max="100" data-fan="${i}" aria-label="Ventilateur ${i + 1}, pourcentage">
                 <span class="real" title="Vitesse mesurée"></span></div>`
             )
             .join("")}</div>
@@ -162,7 +163,7 @@ class Ilo4FansCard extends HTMLElement {
       };
     });
     root.querySelectorAll("[data-fan]").forEach((el) => {
-      // Le champ texte n'est validé qu'à la sortie, sinon « 45 » devient « 10 » dès le « 4 »
+      // Le champ texte n'est validé qu'à la sortie, sinon « 45 » devient « 35 » dès le « 4 »
       const event = el.type === "range" ? "oninput" : "onchange";
       el[event] = () => this._edit(Number(el.dataset.fan), clamp(el.value));
     });

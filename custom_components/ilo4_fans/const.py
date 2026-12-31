@@ -15,6 +15,7 @@ LOST_AFTER = 300  # s sans températures avant de prévenir (les ventilateurs ne
 MODE_MIN = "min"  # plancher : l'iLO peut accélérer
 MODE_LOCK = "lock"  # vitesse figée : régulation iLO désactivée
 MIN_SPEED = 10
+SLIDER_MIN = 35  # sous cette vitesse, l'iLO garde ses propres planchers (~35 %)
 MAX_SPEED = 100
 
 SERVICE_SET_SPEEDS = "set_speeds"

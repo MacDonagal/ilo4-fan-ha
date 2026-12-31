@@ -27,7 +27,7 @@ Si tu utilises déjà le package YAML, suis plutôt la section Migration.
 | `sensor.ilo_fan_1` à `_8` | Vitesse de chaque bloc |
 | `sensor.ilo_inlet_temperature`, `_hottest_cpu`, `_raid_controller_temperature` | Températures |
 | `sensor.ilo_thermal_margin`, `sensor.ilo_hottest_sensor` | Capteur le plus proche de sa limite |
-| `number.ilo_fans_floor` | Plancher commun (mode `min`) |
+| `number.ilo_fans_floor` | Plancher commun (mode `min`), de 35 à 100 % : plus bas, l'iLO reste vers 35 % |
 | `button.ilo_fans_unlock`, `button.ilo_fans_full_speed` | Rendre la main à l'iLO, 100 % figé |
 | `binary_sensor.ilo_thermal_emergency` | Ventilateurs forcés à 100 % par la sécurité |
 

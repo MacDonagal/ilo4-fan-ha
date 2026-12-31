@@ -110,9 +110,20 @@ async def main(cfg: Path, serve: bool) -> None:
         await hass.async_block_till_done()
 
     # --- réglages ---
-    await call("number", "set_value", entity_id="number.ilo_fans_floor", value=30)
-    ok("plancher 30 %", len(fake.commands) == 24 and fake.commands[2] == "fan p 0 min 76")
-    ok("plancher affiché", val("number.ilo_fans_floor") == "30")
+    await call("number", "set_value", entity_id="number.ilo_fans_floor", value=40)
+    ok("plancher 40 %", len(fake.commands) == 24 and fake.commands[2] == "fan p 0 min 102")
+    ok("plancher affiché", val("number.ilo_fans_floor") == "40")
+    ok("curseur de 35 à 100 %", (st("number.ilo_fans_floor").attributes["min"],
+                                 st("number.ilo_fans_floor").attributes["max"]) == (35, 100))
+    fake.commands.clear()
+    try:
+        await call("number", "set_value", entity_id="number.ilo_fans_floor", value=34)
+        ok("curseur sous 35 % refusé", False)
+    except HomeAssistantError:
+        ok("curseur sous 35 % refusé", fake.commands == [])
+    await call("ilo4_fans", "set_speeds", speeds=[30])
+    ok("l'action accepte 30 %, le curseur affiche 35 %",
+       fake.commands[2] == "fan p 0 min 76" and val("number.ilo_fans_floor") == "35")
     fake.commands.clear()
     await call("ilo4_fans", "set_speeds", speeds=[20, 30, 40, 50, 60, 70, 80, 90])
     ok("une vitesse par ventilateur", fake.commands[-1] == "fan p 7 min 230")
@@ -135,7 +146,7 @@ async def main(cfg: Path, serve: bool) -> None:
     await coord.async_refresh()
     ok("pas de répétition", len(fake.commands) == 8)
     try:
-        await call("number", "set_value", entity_id="number.ilo_fans_floor", value=30)
+        await call("number", "set_value", entity_id="number.ilo_fans_floor", value=40)
         ok("plancher refusé pendant l'urgence", False)
     except HomeAssistantError:
         ok("plancher refusé pendant l'urgence", len(fake.commands) == 8)

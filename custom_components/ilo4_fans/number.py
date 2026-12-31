@@ -5,7 +5,7 @@ from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import MAX_SPEED, MIN_SPEED
+from .const import MAX_SPEED, SLIDER_MIN
 from .coordinator import IloConfigEntry, IloCoordinator
 from .entity import IloEntity
 
@@ -22,7 +22,7 @@ class FloorNumber(IloEntity, RestoreNumber):
     """Dernier plancher demandé : l'iLO ne permet pas de le relire."""
 
     _attr_icon = "mdi:fan-chevron-down"
-    _attr_native_min_value = MIN_SPEED
+    _attr_native_min_value = SLIDER_MIN
     _attr_native_max_value = MAX_SPEED
     _attr_native_step = 1
     _attr_native_unit_of_measurement = PERCENTAGE
@@ -39,7 +39,9 @@ class FloorNumber(IloEntity, RestoreNumber):
 
     @property
     def native_value(self) -> int | None:
-        return self.coordinator.floor
+        # Un plancher plus bas (action set_speeds) n'a pas d'effet sous SLIDER_MIN
+        floor = self.coordinator.floor
+        return None if floor is None else max(floor, SLIDER_MIN)
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_set_speeds([int(value)])
